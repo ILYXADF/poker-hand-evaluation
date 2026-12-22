@@ -1,39 +1,45 @@
-# Poker Hand Evaluation
+# Poker Hand Strength & EV Predictor
 
-Starter Python repository for 5–7 card poker hand evaluation and Monte Carlo win-rate / equity simulation.
+An interactive Texas Hold'em advisor powered by Monte Carlo ground-truth simulation (`treys`), domain-specific poker feature engineering, a tuned `HistGradientBoostingRegressor` (<1 ms equity inference), an Expected Value (EV) decision engine, and a live animated Streamlit poker table UI.
 
 ## Project Structure
 
 ```text
 poker-hand-evaluation/
+├── data/
+│   ├── preflop_equity.csv        # Stage 1: All 169 canonical hands × 1–5 opponents
+│   └── postflop_equity.csv       # Stage 2: Stratified Preflop, Flop, and Turn dataset
+├── models/
+│   ├── poker_equity_model.joblib # Tuned ML equity predictor (<1ms inference)
+│   └── model_metadata.json       # Cross-validation, test MAE/RMSE/R², and benchmarks
 ├── src/
-│   └── poker_eval/
-│       ├── __init__.py
-│       ├── cards.py       # Card, Rank, Suit, and Deck models
-│       ├── evaluator.py   # 5–7 card hand ranking and comparison
-│       └── simulator.py   # Monte Carlo equity / win-rate simulator
-├── tests/
-│   └── test_evaluator.py
+│   ├── features.py               # Shared card-to-feature extraction (train & live UI)
+│   ├── simulate_data.py          # Multi-core Monte Carlo ground-truth simulator
+│   ├── train_model.py            # Hyperparameter-tuned GBDT training & validation
+│   └── ev_engine.py              # Pot Odds, EV(call), and Fold/Call/Raise math
+├── tests/                        # Unit, benchmark, EV, and Streamlit AppTest suite
+├── app.py                        # Animated Streamlit Poker Table & Rollout Visualizer
 ├── pyproject.toml
 └── requirements.txt
 ```
 
-## Getting Started
+## Quick Start
 
-```bash
+```powershell
+# 1. Create and activate virtual environment
 python -m venv .venv
-# Windows PowerShell
 .venv\Scripts\Activate.ps1
-# macOS / Linux
-source .venv/bin/activate
 
-pip install -e ".[dev]"
-pytest
+# 2. Install dependencies
+pip install -r requirements.txt
+
+# 3. Generate Stage 1 + Stage 2 datasets & train the ML model
+python src/simulate_data.py --preflop --samples 25000 --rollouts 250
+python src/train_model.py
+
+# 4. Run tests
+pytest -v
+
+# 5. Launch the animated poker table UI
+streamlit run app.py
 ```
-
-## Planned Milestones
-
-1. Complete card parsing and deck utilities in `src/poker_eval/cards.py`.
-2. Implement exact 5–7 card hand ranking and tie-breaking in `src/poker_eval/evaluator.py`.
-3. Implement multi-player Monte Carlo equity estimation in `src/poker_eval/simulator.py`.
-4. Add unit tests covering all hand categories, kickers, split pots, and equity convergence.
