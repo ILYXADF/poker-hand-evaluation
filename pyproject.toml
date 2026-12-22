@@ -4,11 +4,19 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "poker-hand-evaluation"
-version = "0.1.0"
-description = "Starter template for poker hand evaluation and Monte Carlo equity simulation."
+version = "1.0.0"
+description = "Texas Hold'em Hand Strength, sub-millisecond ML Equity Predictor, EV Engine, and Animated Poker Table UI."
 readme = "README.md"
 requires-python = ">=3.10"
-dependencies = []
+dependencies = [
+    "joblib>=1.4",
+    "matplotlib>=3.9",
+    "numpy>=1.26",
+    "pandas>=2.2",
+    "scikit-learn>=1.5",
+    "streamlit>=1.38",
+    "treys>=0.1.8",
+]
 
 [project.optional-dependencies]
 dev = [
@@ -16,9 +24,6 @@ dev = [
     "ruff>=0.6",
 ]
 
-[tool.setuptools.packages.find]
-where = ["src"]
-
 [tool.pytest.ini_options]
-pythonpath = ["src"]
+pythonpath = ["src", "."]
 testpaths = ["tests"]
