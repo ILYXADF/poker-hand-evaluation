@@ -1,4 +1,5 @@
 treys>=0.1.8
+phevaluator>=0.6.0
 numpy>=1.26
 pandas>=2.2
 scikit-learn>=1.5
