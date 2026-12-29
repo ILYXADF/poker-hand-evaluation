@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Poker Hand Strength &amp; EV Predictor</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --panel: #0f172a;
+      --panel-2: #111c33;
+      --border: #25344f;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --gold: #fbbf24;
+      --green: #22c55e;
+      --red: #ef4444;
+      --amber: #f59e0b;
+    }
+    * { box-sizing: border-box; font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at 20% 0%, #0f1f3d 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .container {
+      max-width: 1260px;
+      margin: 0 auto;
+      padding: 20px 18px 42px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .title-group h1 {
+      margin: 0;
+      font-size: 1.55rem;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .title-group p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+    .pill-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .meta-pill {
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #bae6fd;
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 330px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    .panel {
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+    }
+    .panel h2 {
+      margin: 0 0 12px;
+      font-size: 0.95rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #cbd5e1;
+    }
+    .field { margin-bottom: 12px; }
+    .field label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-weight: 600;
+      margin-bottom: 5px;
+    }
+    select, input[type="number"] {
+      width: 100%;
+      background: #1e293b;
+      color: var(--text);
+      border: 1px solid #334155;
+      border-radius: 9px;
+      padding: 8px 10px;
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+    select:focus, input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
+    }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+    .preset-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+    .preset-btn {
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #e2e8f0;
+      border-radius: 8px;
+      padding: 5px 9px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .preset-btn:hover, .preset-btn.active {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .error-banner {
+      background: rgba(239, 68, 68, 0.16);
+      border: 1px solid #ef4444;
+      color: #fecaca;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.84rem;
+      margin-bottom: 12px;
+      display: none;
+    }
+    .analyze-btn {
+      width: 100%;
+      background: linear-gradient(135deg, #2563eb, #0284c7);
+      border: 1px solid #38bdf8;
+      color: #fff;
+      font-weight: 700;
+      font-size: 0.92rem;
+      padding: 10px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: transform 0.1s, opacity 0.15s;
+    }
+    .analyze-btn:hover { opacity: 0.94; }
+    .analyze-btn:active { transform: scale(0.985); }
+
+    /* Animated Poker Table */
+    .stage {
+      background: radial-gradient(circle at 50% 35%, #134e4a 0%, #064e3b 48%, #022c22 100%);
+      border: 8px solid #5c3a21;
+      box-shadow:
+        inset 0 0 42px rgba(0, 0, 0, 0.65),
+        0 0 0 3px #d97706,
+        0 14px 32px rgba(0, 0, 0, 0.55);
+      border-radius: 140px;
+      padding: 20px 26px 22px;
+      position: relative;
+      min-height: 365px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    @media (max-width: 640px) {
+      .stage { border-radius: 36px; padding: 16px 12px; }
+    }
+    .felt-ring {
+      position: absolute;
+      inset: 12px;
+      border: 1.5px dashed rgba(251, 191, 36, 0.25);
+      border-radius: 128px;
+      pointer-events: none;
+    }
+    @media (max-width: 640px) { .felt-ring { border-radius: 26px; } }
+    .opponents-row {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      z-index: 2;
+    }
+    .seat {
+      background: rgba(15, 23, 42, 0.8);
+      border: 1.5px solid rgba(148, 163, 184, 0.35);
+      border-radius: 12px;
+      padding: 6px 10px;
+      min-width: 104px;
+      text-align: center;
+      transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+    .seat.winner {
+      border-color: #ef4444;
+      box-shadow: 0 0 18px rgba(239, 68, 68, 0.55);
+      transform: translateY(-2px);
+    }
+    .seat-label { font-size: 11px; color: #94a3b8; font-weight: 700; margin-bottom: 4px; }
+    .seat-hand-name { font-size: 10.5px; color: #fde68a; margin-top: 3px; min-height: 14px; font-weight: 600; }
+    .mini-cards { display: flex; justify-content: center; gap: 5px; }
+    .center-zone {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      z-index: 2;
+      margin: 8px 0;
+    }
+    .pot-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1.5px solid #f59e0b;
+      border-radius: 999px;
+      padding: 5px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #fef3c7;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+    }
+    .chip-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #fde047, #d97706);
+      border: 2px dashed #fffbeb;
+      display: inline-block;
+    }
+    .board-row {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .card {
+      width: 58px;
+      height: 82px;
+      border-radius: 9px;
+      background: linear-gradient(160deg, #ffffff 0%, #f1f5f9 100%);
+      color: #0f172a;
+      border: 1.5px solid #cbd5e1;
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.42);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 5px 6px;
+      font-weight: 800;
+      animation: dealFlip 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .card.red { color: #dc2626; }
+    .card.black { color: #0f172a; }
+    .card.runout { border: 2.5px solid #fbbf24; box-shadow: 0 0 18px rgba(251, 191, 36, 0.7); }
+    .card.hero-card { width: 64px; height: 90px; border: 2px solid #38bdf8; box-shadow: 0 8px 20px rgba(56, 189, 248, 0.35); }
+    .card.mini { width: 36px; height: 50px; border-radius: 6px; padding: 3px 4px; font-size: 12px; }
+    .card.back {
+      background: repeating-linear-gradient(45deg, #1e3a8a, #1e3a8a 5px, #1d4ed8 5px, #1d4ed8 10px);
+      border: 1.5px solid #93c5fd;
+    }
+    .card.slot {
+      background: rgba(15, 23, 42, 0.35);
+      border: 1.5px dashed rgba(148, 163, 184, 0.45);
+      box-shadow: none;
+      color: rgba(148, 163, 184, 0.55);
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 600;
+      animation: none;
+    }
+    .card-top { font-size: 15px; line-height: 1; text-align: left; }
+    .card-center { font-size: 24px; line-height: 1; text-align: center; }
+    .card.mini .card-top { font-size: 11px; }
+    .card.mini .card-center { font-size: 15px; }
+    .hero-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      z-index: 2;
+    }
+    .hero-cards { display: flex; gap: 8px; }
+    .hero-meta {
+      background: rgba(15, 23, 42, 0.88);
+      border: 1.5px solid rgba(56, 189, 248, 0.45);
+      border-radius: 14px;
+      padding: 10px 16px;
+      min-width: 225px;
+      transition: border-color 0.25s, box-shadow 0.25s;
+    }
+    .hero-meta.win { border-color: #22c55e; box-shadow: 0 0 22px rgba(34, 197, 94, 0.55); }
+    .hero-meta.loss { border-color: #ef4444; box-shadow: 0 0 22px rgba(239, 68, 68, 0.45); }
+    .hero-meta.tie { border-color: #38bdf8; box-shadow: 0 0 22px rgba(56, 189, 248, 0.5); }
+    .action-badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      color: #fff;
+    }
+    .outcome-banner {
+      font-size: 12px;
+      font-weight: 800;
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-left: 6px;
+      display: none;
+    }
+    .sim-bar {
+      margin-top: 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    button.ctrl-btn {
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #475569;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button.ctrl-btn:hover { background: #334155; border-color: #fbbf24; }
+    button.ctrl-btn.primary { background: linear-gradient(135deg, #2563eb, #0284c7); border-color: #38bdf8; }
+    select.speed-sel { width: auto; padding: 5px 8px; font-size: 12px; }
+    .sim-stats { font-size: 12.5px; color: #cbd5e1; }
+    .sim-stats b { color: #fbbf24; }
+    canvas#spark { background: #0b1220; border: 1px solid #334155; border-radius: 6px; }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-top: 14px;
+    }
+    @media (max-width: 720px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+    .kpi {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .kpi-label { font-size: 0.74rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .kpi-value { font-size: 1.35rem; font-weight: 800; margin-top: 4px; }
+    .rationale-box {
+      margin-top: 12px;
+      background: var(--panel);
+      border-left: 4px solid var(--accent);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 0.9rem;
+      color: #e2e8f0;
+    }
+
+    /* Benchmarks table */
+    .bench-section { margin-top: 18px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { padding: 9px 10px; border-bottom: 1px solid #1e293b; text-align: left; }
+    th { color: var(--muted); font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em; }
+
+    @keyframes dealFlip {
+      0% { opacity: 0; transform: translateY(-22px) scale(0.84) rotateY(85deg); }
+      60% { opacity: 1; transform: translateY(2px) scale(1.03) rotateY(-6deg); }
+      100% { opacity: 1; transform: translateY(0) scale(1) rotateY(0deg); }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="title-group">
+        <h1>♠️ Poker Hand Strength &amp; EV Predictor</h1>
+        <p>Sub-millisecond ML equity inference (FastHGBR) + real <code>treys</code> Monte Carlo rollout visualizer</p>
+      </div>
+      <div class="pill-row">
+        <span class="meta-pill" id="pillR2">R² 0.978</span>
+        <span class="meta-pill" id="pillMae">MAE 2.26%</span>
+        <span class="meta-pill" id="pillLatency">Latency -- ms</span>
+      </div>
+    </header>
+
+    <div class="layout">
+      <!-- Controls Sidebar -->
+      <aside class="panel">
+        <h2>Hand Setup</h2>
+        <div class="preset-chips" id="presetBar"></div>
+        <div id="errorBox" class="error-banner"></div>
+
+        <div class="field">
+          <label>Hero Hole Cards</label>
+          <div class="grid-2">
+            <select id="hero1"></select>
+            <select id="hero2"></select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Street</label>
+          <select id="streetSel">
+            <option value="0">Preflop (0 board cards)</option>
+            <option value="1">Flop (3 board cards)</option>
+            <option value="2">Turn (4 board cards)</option>
+          </select>
+        </div>
+
+        <div class="field" id="flopGroup" style="display:none;">
+          <label>Flop Cards</label>
+          <div class="grid-3">
+            <select id="flop1"></select>
+            <select id="flop2"></select>
+            <select id="flop3"></select>
+          </div>
+        </div>
+
+        <div class="field" id="turnGroup" style="display:none;">
+          <label>Turn Card</label>
+          <select id="turn1"></select>
+        </div>
+
+        <div class="field">
+          <label>Opponents: <span id="oppsVal">1</span></label>
+          <input id="oppsRange" type="range" min="1" max="5" value="1" style="width:100%;" />
+        </div>
+
+        <div class="grid-2 field">
+          <div>
+            <label>Pot Size ($)</label>
+            <input id="potInput" type="number" min="0" step="5" value="100" />
+          </div>
+          <div>
+            <label>To Call ($)</label>
+            <input id="callInput" type="number" min="0" step="5" value="40" />
+          </div>
+        </div>
+
+        <button id="analyzeBtn" class="analyze-btn">Evaluate Hand &amp; EV</button>
+      </aside>
+
+      <!-- Main Stage -->
+      <main>
+        <div class="stage">
+          <div class="felt-ring"></div>
+          <div id="opponents" class="opponents-row"></div>
+
+          <div class="center-zone">
+            <div class="pot-pill">
+              <span class="chip-dot"></span>
+              <span>POT: $<span id="potVal">100</span></span>
+              <span style="color:#94a3b8;">|</span>
+              <span>TO CALL: $<span id="callVal">40</span></span>
+            </div>
+            <div id="board" class="board-row"></div>
+          </div>
+
+          <div class="hero-row">
+            <div id="heroCards" class="hero-cards"></div>
+            <div id="heroMeta" class="hero-meta">
+              <div style="font-size:11px;color:#94a3b8;font-weight:700;letter-spacing:0.05em;">
+                HERO SEAT · <span id="heroHandDesc">Loading...</span>
+              </div>
+              <div style="margin-top:6px;display:flex;align-items:center;flex-wrap:wrap;gap:4px;">
+                <span id="actionBadge" class="action-badge" style="background:#2563eb;">...</span>
+                <span id="outcomeBadge" class="outcome-banner"></span>
+              </div>
+              <div style="margin-top:6px;font-size:12px;color:#cbd5e1;">
+                ML Equity: <b style="color:#38bdf8;" id="mlEqLabel">--</b>
+                <span id="mcEqWrap" style="display:none;"> · Live MC: <b style="color:#fbbf24;" id="mcEqLabel"></b></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="sim-bar">
+          <div class="controls">
+            <button id="btnPlay" class="ctrl-btn primary">▶ Animate Rollouts</button>
+            <button id="btnStep" class="ctrl-btn">⏭ Step</button>
+            <button id="btnReset" class="ctrl-btn">↺ Reset</button>
+            <select id="speedSel" class="speed-sel" title="Animation speed">
+              <option value="900">Slow</option>
+              <option value="480" selected>Normal</option>
+              <option value="200">Fast</option>
+            </select>
+          </div>
+          <div class="sim-stats">
+            <span id="stepText">Ready · Click <b>Animate Rollouts</b> to watch live showdowns</span>
+          </div>
+          <canvas id="spark" width="175" height="38"></canvas>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="kpi-label">Win Equity (ML)</div>
+            <div class="kpi-value" id="kpiEquity" style="color:#38bdf8;">--</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Required Pot Odds</div>
+            <div class="kpi-value" id="kpiPotOdds">--</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">EV (Call)</div>
+            <div class="kpi-value" id="kpiEv">--</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Equity Edge</div>
+            <div class="kpi-value" id="kpiEdge">--</div>
+          </div>
+        </div>
+
+        <div class="rationale-box" id="rationaleBox">Select a hand or preset to evaluate Expected Value.</div>
+
+        <section class="panel bench-section">
+          <h2>Model Benchmarks &amp; Validation</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Benchmark Scenario</th>
+                <th>Predicted Equity</th>
+                <th>Reference Equity</th>
+                <th>Abs Diff</th>
+              </tr>
+            </thead>
+            <tbody id="benchBody"></tbody>
+          </table>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    const SUITS = { s: "♠", h: "♥", d: "♦", c: "♣" };
+    const RED_SUITS = new Set(["h", "d"]);
+    const RANKS = ["A","K","Q","J","T","9","8","7","6","5","4","3","2"];
+    const ALL_CARDS = [];
+    for (const r of RANKS) for (const s of ["s","h","d","c"]) ALL_CARDS.push(r + s);
+
+    let STATE = null;
+    let frameIdx = -1;
+    let timer = null;
+    let eqHistory = [];
+
+    function cardLabel(code) {
+      return (code[0] === "T" ? "10" : code[0]) + SUITS[code[1]];
+    }
+
+    function populateCardSelect(id, defaultVal) {
+      const sel = document.getElementById(id);
+      sel.innerHTML = ALL_CARDS.map(c => `<option value="${c}">${cardLabel(c)}</option>`).join("");
+      sel.value = defaultVal;
+    }
+
+    function cardHtml(code, extraClass = "", delayMs = 0) {
+      const rank = code[0] === "T" ? "10" : code[0];
+      const suit = code[1];
+      const colorCls = RED_SUITS.has(suit) ? "red" : "black";
+      return `
+        <div class="card ${colorCls} ${extraClass}" style="animation-delay:${delayMs}ms">
+          <div class="card-top">${rank}${SUITS[suit]}</div>
+          <div class="card-center">${SUITS[suit]}</div>
+        </div>`;
+    }
+
+    function cardBackHtml(delayMs = 0) {
+      return `<div class="card mini back" style="animation-delay:${delayMs}ms"></div>`;
+    }
+
+    function slotHtml(label) {
+      return `<div class="card slot">${label}</div>`;
+    }
+
+    function stopAnim() {
+      if (timer) { clearInterval(timer); timer = null; }
+      document.getElementById("btnPlay").textContent = "▶ Animate Rollouts";
+    }
+
+    function drawSparkline() {
+      const canvas = document.getElementById("spark");
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+      if (!STATE) return;
+
+      const mlY = h - 4 - STATE.predicted_equity * (h - 8);
+      ctx.strokeStyle = "#38bdf8";
+      ctx.setLineDash([4, 3]);
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(0, mlY);
+      ctx.lineTo(w, mlY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      if (eqHistory.length === 0) return;
+      ctx.strokeStyle = "#fbbf24";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      eqHistory.forEach((eq, i) => {
+        const x = (i / Math.max(1, STATE.frames.length - 1)) * (w - 10) + 5;
+        const y = h - 4 - eq * (h - 8);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+
+    function renderInitial() {
+      if (!STATE) return;
+      stopAnim();
+      frameIdx = -1;
+      eqHistory = [];
+      const d = STATE.decision;
+
+      document.getElementById("potVal").textContent = d.pot_size.toFixed(0);
+      document.getElementById("callVal").textContent = d.call_amount.toFixed(0);
+      document.getElementById("heroHandDesc").textContent = STATE.hand_desc;
+      document.getElementById("mlEqLabel").textContent = (STATE.predicted_equity * 100).toFixed(1) + "%";
+      document.getElementById("mcEqWrap").style.display = "none";
+      document.getElementById("pillLatency").textContent = `Latency ${STATE.latency_ms.toFixed(2)} ms`;
+
+      const badge = document.getElementById("actionBadge");
+      badge.textContent = d.action;
+      badge.style.background = d.badge_color;
+
+      const outBadge = document.getElementById("outcomeBadge");
+      outBadge.style.display = "none";
+      document.getElementById("heroMeta").className = "hero-meta";
+
+      document.getElementById("heroCards").innerHTML = STATE.hole_cards
+        .map((c, i) => cardHtml(c, "hero-card", i * 100)).join("");
+
+      const slotNames = ["FLOP 1", "FLOP 2", "FLOP 3", "TURN", "RIVER"];
+      let boardHtml = "";
+      for (let i = 0; i < 5; i++) {
+        boardHtml += i < STATE.board_cards.length
+          ? cardHtml(STATE.board_cards[i], "", 100 + i * 90)
+          : slotHtml(slotNames[i]);
+      }
+      document.getElementById("board").innerHTML = boardHtml;
+
+      let oppHtml = "";
+      for (let i = 0; i < STATE.num_opponents; i++) {
+        oppHtml += `
+          <div class="seat">
+            <div class="seat-label">OPPONENT ${i + 1}</div>
+            <div class="mini-cards">${cardBackHtml(i * 50)}${cardBackHtml(i * 50 + 40)}</div>
+            <div class="seat-hand-name">Hidden range</div>
+          </div>`;
+      }
+      document.getElementById("opponents").innerHTML = oppHtml;
+
+      document.getElementById("stepText").innerHTML =
+        `Ready · Cyan line = <b>ML Equity (${(STATE.predicted_equity * 100).toFixed(1)}%)</b>`;
+
+      document.getElementById("kpiEquity").textContent = (STATE.predicted_equity * 100).toFixed(1) + "%";
+      document.getElementById("kpiPotOdds").textContent = (d.pot_odds * 100).toFixed(1) + "%";
+      const evEl = document.getElementById("kpiEv");
+      evEl.textContent = (d.ev_call >= 0 ? "+$" : "-$") + Math.abs(d.ev_call).toFixed(2);
+      evEl.style.color = d.ev_call >= 0 ? "#22c55e" : "#ef4444";
+
+      const edgeEl = document.getElementById("kpiEdge");
+      edgeEl.textContent = (d.equity_edge >= 0 ? "+" : "") + (d.equity_edge * 100).toFixed(1) + "%";
+      edgeEl.style.color = d.equity_edge >= 0 ? "#22c55e" : "#ef4444";
+
+      const rat = document.getElementById("rationaleBox");
+      rat.style.borderLeftColor = d.badge_color;
+      rat.textContent = d.rationale;
+
+      drawSparkline();
+    }
+
+    function renderFrame(idx) {
+      const f = STATE.frames[idx];
+      const initialCount = STATE.board_cards.length;
+      let boardHtml = "";
+      for (let i = 0; i < 5; i++) {
+        const isRunout = i >= initialCount;
+        boardHtml += cardHtml(f.full_board[i], isRunout ? "runout" : "", isRunout ? (i - initialCount) * 90 : 0);
+      }
+      document.getElementById("board").innerHTML = boardHtml;
+
+      const bestOppScore = Math.min(...f.opponents.map(o => o.score));
+      document.getElementById("opponents").innerHTML = f.opponents.map((opp, i) => {
+        const oppWon = opp.score === bestOppScore && f.outcome === "LOSS";
+        return `
+          <div class="seat ${oppWon ? "winner" : ""}">
+            <div class="seat-label">OPP ${opp.seat} ${oppWon ? "👑" : ""}</div>
+            <div class="mini-cards">${cardHtml(opp.cards[0], "mini", i * 40)}${cardHtml(opp.cards[1], "mini", i * 40 + 40)}</div>
+            <div class="seat-hand-name">${opp.hand_name}</div>
+          </div>`;
+      }).join("");
+
+      const heroMeta = document.getElementById("heroMeta");
+      const outBadge = document.getElementById("outcomeBadge");
+      outBadge.style.display = "inline-block";
+      if (f.outcome === "WIN") {
+        heroMeta.className = "hero-meta win";
+        outBadge.style.background = "#16a34a";
+        outBadge.textContent = `WIN · ${f.hero_hand_name}`;
+      } else if (f.outcome === "TIE") {
+        heroMeta.className = "hero-meta tie";
+        outBadge.style.background = "#0284c7";
+        outBadge.textContent = `SPLIT · ${f.hero_hand_name}`;
+      } else {
+        heroMeta.className = "hero-meta loss";
+        outBadge.style.background = "#dc2626";
+        outBadge.textContent = `LOSS · ${f.hero_hand_name}`;
+      }
+
+      document.getElementById("mcEqWrap").style.display = "inline";
+      document.getElementById("mcEqLabel").textContent = (f.running_equity * 100).toFixed(1) + "%";
+      document.getElementById("stepText").innerHTML =
+        `Rollout <b>${f.step}/${STATE.frames.length}</b> · W:${f.wins} T:${f.ties} L:${f.losses} · Running MC: <b>${(f.running_equity * 100).toFixed(1)}%</b>`;
+
+      eqHistory.push(f.running_equity);
+      drawSparkline();
+    }
+
+    function stepOnce() {
+      if (!STATE || !STATE.frames.length) return;
+      if (frameIdx + 1 >= STATE.frames.length) {
+        stopAnim();
+        return;
+      }
+      frameIdx += 1;
+      renderFrame(frameIdx);
+    }
+
+    function updateStreetVisibility() {
+      const s = Number(document.getElementById("streetSel").value);
+      document.getElementById("flopGroup").style.display = s >= 1 ? "block" : "none";
+      document.getElementById("turnGroup").style.display = s >= 2 ? "block" : "none";
+    }
+
+    async function runPredict() {
+      const errorBox = document.getElementById("errorBox");
+      errorBox.style.display = "none";
+      const street = Number(document.getElementById("streetSel").value);
+      const hole_cards = [document.getElementById("hero1").value, document.getElementById("hero2").value];
+      const board_cards = [];
+      if (street >= 1) {
+        board_cards.push(
+          document.getElementById("flop1").value,
+          document.getElementById("flop2").value,
+          document.getElementById("flop3").value
+        );
+      }
+      if (street >= 2) {
+        board_cards.push(document.getElementById("turn1").value);
+      }
+
+      const num_opponents = Number(document.getElementById("oppsRange").value);
+      const pot_size = Number(document.getElementById("potInput").value) || 0;
+      const call_amount = Number(document.getElementById("callInput").value) || 0;
+
+      try {
+        const res = await fetch("/api/predict", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ hole_cards, board_cards, num_opponents, pot_size, call_amount }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          errorBox.textContent = data.detail || "Invalid hand configuration.";
+          errorBox.style.display = "block";
+          return;
+        }
+        STATE = { ...data, hole_cards, board_cards, num_opponents };
+        renderInitial();
+      } catch (err) {
+        errorBox.textContent = "Failed to reach prediction API: " + err.message;
+        errorBox.style.display = "block";
+      }
+    }
+
+    function applyPreset(p) {
+      document.getElementById("hero1").value = p.hero1;
+      document.getElementById("hero2").value = p.hero2;
+      document.getElementById("streetSel").value = String(p.street);
+      document.getElementById("flop1").value = p.flop[0];
+      document.getElementById("flop2").value = p.flop[1];
+      document.getElementById("flop3").value = p.flop[2];
+      document.getElementById("turn1").value = p.turn;
+      document.getElementById("oppsRange").value = String(p.opps);
+      document.getElementById("oppsVal").textContent = String(p.opps);
+      document.getElementById("potInput").value = p.pot;
+      document.getElementById("callInput").value = p.call;
+      updateStreetVisibility();
+      runPredict();
+    }
+
+    async function init() {
+      populateCardSelect("hero1", "As");
+      populateCardSelect("hero2", "Ah");
+      populateCardSelect("flop1", "Qs");
+      populateCardSelect("flop2", "7s");
+      populateCardSelect("flop3", "2d");
+      populateCardSelect("turn1", "Kc");
+
+      document.getElementById("streetSel").addEventListener("change", () => { updateStreetVisibility(); runPredict(); });
+      document.getElementById("oppsRange").addEventListener("input", (e) => {
+        document.getElementById("oppsVal").textContent = e.target.value;
+      });
+      document.getElementById("oppsRange").addEventListener("change", runPredict);
+      document.getElementById("analyzeBtn").addEventListener("click", runPredict);
+
+      document.getElementById("btnPlay").addEventListener("click", () => {
+        if (!STATE) return;
+        if (timer) { stopAnim(); return; }
+        if (frameIdx + 1 >= STATE.frames.length) { renderInitial(); }
+        document.getElementById("btnPlay").textContent = "⏸ Pause";
+        const ms = Number(document.getElementById("speedSel").value);
+        stepOnce();
+        timer = setInterval(stepOnce, ms);
+      });
+      document.getElementById("btnStep").addEventListener("click", () => { stopAnim(); stepOnce(); });
+      document.getElementById("btnReset").addEventListener("click", renderInitial);
+
+      try {
+        const res = await fetch("/api/metadata");
+        const data = await res.json();
+        const tm = data.metadata.test_metrics;
+        document.getElementById("pillR2").textContent = `R² ${tm.r2.toFixed(4)}`;
+        document.getElementById("pillMae").textContent = `MAE ${(tm.mae * 100).toFixed(2)}%`;
+
+        const presetBar = document.getElementById("presetBar");
+        Object.entries(data.presets).forEach(([name, preset], i) => {
+          const btn = document.createElement("button");
+          btn.className = "preset-btn" + (i === 0 ? " active" : "");
+          btn.textContent = name.split(" (")[0];
+          btn.onclick = () => {
+            document.querySelectorAll(".preset-btn").forEach(b => b.classList.remove("active"));
+            btn.classList.add("active");
+            applyPreset(preset);
+          };
+          presetBar.appendChild(btn);
+        });
+
+        document.getElementById("benchBody").innerHTML = data.metadata.benchmarks.map(b => `
+          <tr>
+            <td>${b.scenario}</td>
+            <td style="color:#38bdf8;font-weight:700;">${(b.predicted_equity * 100).toFixed(1)}%</td>
+            <td>${(b.reference_equity * 100).toFixed(1)}%</td>
+            <td>${(b.abs_diff * 100).toFixed(2)}%</td>
+          </tr>`).join("");
+      } catch (e) {
+        console.error(e);
+      }
+
+      updateStreetVisibility();
+      await runPredict();
+    }
+
+    init();
+  </script>
+</body>
+</html>
